@@ -1,0 +1,42 @@
+name: Präsentationsstand in Chrome ansehen
+on:
+  push:
+    branches: [prignitz-bildpruefung]
+    paths: ['.github/workflows/praesentation.yml']
+permissions: {}
+jobs:
+  vorschau:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Chrome-Prüfung vorbereiten
+        run: python3 -m pip -q install --user --break-system-packages playwright==1.56.0
+      - name: Pflege und Pension öffnen
+        run: |
+          python3 - <<'PY'
+          import asyncio,shutil,base64
+          from playwright.async_api import async_playwright
+          async def main():
+            async with async_playwright() as pw:
+              browser=await pw.chromium.launch(headless=True,executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
+              p=await browser.new_page(viewport={'width':1280,'height':860},reduced_motion='reduce')
+              base='https://chattygiasar.github.io/kleeffekt-pusteblume-vorschau/prignitz/'
+              await p.goto(base+'?v=a9d367cc',wait_until='domcontentloaded')
+              await p.locator('.region-view').wait_for()
+              await p.evaluate("async()=>{await Promise.all([document.querySelector('.region-view').decode(),document.querySelector('.original-logo').decode()])}")
+              print('ORT',await p.locator('.region-view').evaluate('img=>[img.currentSrc,img.naturalWidth]'))
+              print('DESKTOP',base64.b64encode(await p.screenshot(type='jpeg',quality=48)).decode())
+              await p.locator('[data-care-step="1"]').click()
+              print('SCHRITT',await p.locator('#pflege-schritt-1 h3').inner_text())
+              await p.set_viewport_size({'width':375,'height':790})
+              await p.goto(base+'pension/?v=a9d367cc',wait_until='domcontentloaded')
+              await p.locator('.room-rates').scroll_into_view_if_needed()
+              print('PREIS',await p.locator('.room-rates>div>span').last.evaluate('el=>[el.innerText,getComputedStyle(el).whiteSpace,document.documentElement.scrollWidth]'))
+              print('MOBILPREIS',base64.b64encode(await p.locator('.room-rates').screenshot(type='jpeg',quality=65)).decode())
+              try:
+                await p.goto('https://diedrich-gestaltungsmuster.yasarinho96.chatgpt.site/',wait_until='domcontentloaded',timeout=12000)
+                print('REFERENZ',await p.title(),await p.locator('h1').first.text_content(timeout=3000))
+              except Exception as e: print('REFERENZ',str(e)[:160])
+              await browser.close()
+          asyncio.run(main())
+          PY
