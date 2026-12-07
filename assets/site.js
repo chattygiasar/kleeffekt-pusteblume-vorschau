@@ -84,4 +84,4 @@ const filters=all('[data-job-filter]');
 filters.forEach(b=>b.addEventListener('click',()=>{filters.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));all('[data-job-location]').forEach(c=>{c.hidden=b.dataset.jobFilter!=='all'&&c.dataset.jobLocation!==b.dataset.jobFilter;});}));
 const application=one('[data-demo-form]');
 if(application){all('[data-job-choice]').forEach(a=>a.addEventListener('click',()=>{one('#job-choice').value=a.dataset.jobChoice;one('#job-choice').focus();}));
- application.addEventListener('change',()=>{one('[data-demo-status]').textContent='';});application.addEventListener('submit',e=>{e.preventDefault();one('[data-demo-status]').textContent='Vorschau abgeschlossen. Ihre Auswahl wurde erfasst. Es wurde keine Bewerbung versendet.';});}
+ application.addEventListener('change',()=>{one('[data-demo-status]').textContent='';});application.addEventListener('submit',e=>{e.preventDefault();one('[data-demo-status]').textContent='Deine Kurzbewerbung ist in der Vorschau vollständig. Es wurde keine Bewerbung versendet.';});}
