@@ -1,0 +1,60 @@
+name: Öffentliche Gestaltungsreferenzen ansehen
+on:
+  push:
+    branches: [prignitz-bildpruefung]
+    paths: ['.github/workflows/referenzansichten.yml']
+permissions: {}
+jobs:
+  ansichten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ansichten vergleichen
+        shell: bash
+        run: |
+          python3 -m pip -q install --user --break-system-packages playwright==1.56.0 Pillow==11.3.0
+          python3 - <<'PY'
+          import asyncio,base64,io,shutil,urllib.parse,urllib.request,concurrent.futures
+          from PIL import Image,ImageOps,ImageDraw
+          from playwright.async_api import async_playwright
+          def out(name,im,q=64):
+              f=io.BytesIO();im.convert('RGB').save(f,'JPEG',quality=q)
+              enc=base64.b64encode(f.getvalue()).decode()
+              for i in range(0,len(enc),2000): print('FOTO_'+name,enc[i:i+2000])
+          async def main():
+              async with async_playwright() as pw:
+                browser=await pw.chromium.launch(headless=True,executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
+                p=await browser.new_page(viewport={'width':1440,'height':920},reduced_motion='reduce')
+                for name,url in [('diedrich','https://diedrich-gestaltungsmuster.yasarinho96.chatgpt.site/'),('padberg','https://www.pflege-mit-beratung.de/'),('kleeffekt','https://kleeffekt.de/')]:
+                  try:
+                    await p.goto(url,wait_until='domcontentloaded',timeout=17000);await p.wait_for_timeout(950); await p.evaluate("()=>document.fonts.ready")
+                    im=Image.open(io.BytesIO(await p.screenshot(type='jpeg',quality=78,timeout=9000)));im.thumbnail((880,562));out(name,im)
+                    print('REF',name,await p.locator('h1').first.text_content(timeout=3000))
+                  except Exception as e: print('INFO',name,str(e)[:160])
+                urls={}
+                for name,url in [('witt','https://pusteblume-wittstock.de/'),('mey','https://www.pusteblume-meyenburg.de/'),('tag','https://www.pusteblume-meyenburg.de/tagespflege.html'),('kontakt','https://pusteblume-wittstock.de/kontakt.html'),('meyk','https://www.pusteblume-meyenburg.de/kontakt.html'),('haus','https://www.pusteblume-pension.de/die-pension.html'),('pen','https://www.pusteblume-pension.de/')]:
+                  try:
+                    await p.goto(url,wait_until='domcontentloaded',timeout=13000)
+                    items=await p.evaluate("""()=>Array.from(document.querySelectorAll('img,a[href]'),e=>e.tagName==='IMG'?(e.currentSrc||e.src):e.href).filter(s=>/\.(jpe?g|webp|png)(\?|$)/i.test(s))""")
+                    for u in items:
+                      parsed=urllib.parse.urlparse(u);file=parsed.path.split('/')[-1].lower()
+                      if parsed.hostname not in ['pusteblume-wittstock.de','www.pusteblume-wittstock.de','www.pusteblume-meyenburg.de','www.pusteblume-pension.de'] or any(k in file for k in ['shadow','logo','icon','facebook','foerder','europa','siegel','stroke']):continue
+                      if u not in urls and len(urls)<48:urls[u]=name
+                  except Exception as e: print('INFO',name,str(e)[:110])
+                await browser.close()
+              def thumb(item):
+                u,grp=item
+                try:
+                  req=urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0 Kleeffekt design preview'})
+                  with urllib.request.urlopen(req,timeout=9) as f: im=Image.open(io.BytesIO(f.read(8000000))).convert('RGB')
+                  if im.width<140 or im.height<85:return None
+                  return u,grp,im.size,ImageOps.fit(im,(175,99))
+                except Exception:return None
+              with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool: photos=[x for x in pool.map(thumb,urls.items()) if x]
+              if photos:
+                sheet=Image.new('RGB',(720, (len(photos)+3)//4*124),(250,250,247));draw=ImageDraw.Draw(sheet)
+                for idx,(u,grp,size,im) in enumerate(photos):
+                  x=idx%4*180;y=idx//4*124;sheet.paste(im,(x,y));draw.text((x+4,y+100),str(idx)+' '+grp+' '+str(size),fill=(0,0,0));print('ORIGINAL',idx,grp,size,u)
+                out('originale',sheet)
+          asyncio.run(main())
+          PY
