@@ -1,0 +1,28 @@
+name: Ortsbilder prüfen
+on:
+  push:
+    branches: [prignitz-bildpruefung]
+    paths: ['.github/workflows/ortsbilder.yml']
+permissions: {}
+jobs:
+  bilder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Freie Ortsaufnahmen für Vorschau optimieren
+        run: |
+          python3 -m pip -q install --user --break-system-packages Pillow
+          python3 - <<'PY'
+          import urllib.request,base64,io
+          from PIL import Image,ImageOps
+          for name,part in [('wittstock','c/c9/Wittstock_07-13_img09_Altstadt.jpg'),('meyenburg','4/44/Schloss_Meyenburg_07.jpg')]:
+              url='https://upload.wikimedia.org/wikipedia/commons/'+part
+              try:
+                  request=urllib.request.Request(url,headers={'User-Agent':'Kleeffekt-Pusteblume/1.0 (Website preview, Wikimedia attribution)'})
+                  with urllib.request.urlopen(request,timeout=22) as resp:
+                      im=ImageOps.exif_transpose(Image.open(io.BytesIO(resp.read()))).convert('RGB');im.thumbnail((1500,1050))
+                      bio=io.BytesIO();im.save(bio,format='WEBP',quality=78,method=4);encoded=base64.b64encode(bio.getvalue()).decode()
+                      for i in range(0,len(encoded),1500): print('BILD_'+name,encoded[i:i+1500])
+                      print('MASSE',name,im.size)
+              except Exception as e: print('BILDQUELLE',url,str(e))
+          PY
